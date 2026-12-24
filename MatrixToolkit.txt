@@ -1,0 +1,473 @@
+INCLUDE Irvine32.inc
+ROWS = 3
+COLS = 3
+MATRIX_SIZE = 9
+.data
+titleMsg BYTE "      [3x3 MATRIX ARITHMETIC TOOLKIT] ",0dh,0ah,0
+msgEnterA BYTE "Create Matrix A",0dh,0ah,0
+msgEnterB BYTE "Create Matrix B",0dh,0ah,0
+elementInput BYTE "Enter an element (-500 to 500): ",0
+invalidMsg BYTE "Invalid input. Please enter a value from -500 to 500.",0dh,0ah,0
+
+menuMsg BYTE 0dh,0ah," MENU ",0dh,0ah
+        BYTE "1. Display matrices",0dh,0ah
+        BYTE "2. Matrix addition (A + B)",0dh,0ah
+        BYTE "3. Matrix subtraction (A - B)",0dh,0ah
+        BYTE "4. Matrix multiplication (A x B)",0dh,0ah
+        BYTE "5. Matrix transpose",0dh,0ah
+        BYTE "6. Matrix determinant",0dh,0ah
+        BYTE "7. Scalar multiplication",0dh,0ah
+        BYTE "0. Exit",0dh,0ah
+        BYTE "Choose an option: ",0
+badChoiceMsg BYTE "Invalid choice. Please choose 0 through 7.",0dh,0ah,0
+
+labelA BYTE "Matrix A:",0dh,0ah,0
+labelB BYTE "Matrix B:",0dh,0ah,0
+labelAdd BYTE "A + B:",0dh,0ah,0
+labelSub BYTE "A - B:",0dh,0ah,0
+labelMul BYTE "A x B:",0dh,0ah,0
+labelTransA BYTE "Transpose of A:",0dh,0ah,0
+labelTransB BYTE "Transpose of B:",0dh,0ah,0
+labelDetA BYTE "Determinant of A = ",0
+labelDetB BYTE "Determinant of B = ",0
+scalarPrompt BYTE "Enter scalar (-500 to 500): ",0
+labelScalarA BYTE "Scalar x A:",0dh,0ah,0
+labelScalarB BYTE "Scalar x B:",0dh,0ah,0
+scalarResult SDWORD MATRIX_SIZE DUP(0)
+scalar SDWORD ?
+spaces BYTE "     ",0
+goodbyeMsg BYTE 0dh,0ah,"Thank you for using the toolkit.",0dh,0ah,0
+
+matrixA SDWORD MATRIX_SIZE DUP(0)
+matrixB SDWORD MATRIX_SIZE DUP(0)
+addResult SDWORD MATRIX_SIZE DUP(0)
+subResult SDWORD MATRIX_SIZE DUP(0)
+mulResult SDWORD MATRIX_SIZE DUP(0)
+
+rowIndex DWORD ?
+colIndex DWORD ?
+kIndex DWORD ?
+sum SDWORD ?
+
+.code
+main PROC
+    mov edx,OFFSET titleMsg
+    call WriteString
+
+    mov edx,OFFSET msgEnterA
+    call WriteString
+    mov esi,OFFSET matrixA
+    call InputMatrix
+
+    call Crlf
+    mov edx,OFFSET msgEnterB
+    call WriteString
+    mov esi,OFFSET matrixB
+    call InputMatrix
+
+MenuLoop:
+    mov edx,OFFSET menuMsg
+    call WriteString
+    call ReadInt
+
+    cmp eax,0
+    je ExitProgram
+    cmp eax,1
+    je ShowMatrices
+    cmp eax,2
+    je DoAddition
+    cmp eax,3
+    je DoSubtraction
+    cmp eax,4
+    je DoMultiplication
+    cmp eax,5
+    je DoTranspose
+    cmp eax,6
+    je DoDeterminant
+    cmp eax,7
+    je DoScalar
+
+    mov edx,OFFSET badChoiceMsg
+    call WriteString
+    jmp MenuLoop
+
+ShowMatrices:
+    mov edx,OFFSET labelA
+    call WriteString
+    mov esi,OFFSET matrixA
+    call DisplayMatrix
+    mov edx,OFFSET labelB
+    call WriteString
+    mov esi,OFFSET matrixB
+    call DisplayMatrix
+    jmp MenuLoop
+
+DoAddition:
+    mov esi,OFFSET matrixA
+    mov edi,OFFSET matrixB
+    call AddMatrices
+    mov edx,OFFSET labelAdd
+    call WriteString
+    mov esi,OFFSET addResult
+    call DisplayMatrix
+    jmp MenuLoop
+
+DoSubtraction:
+    mov esi,OFFSET matrixA
+    mov edi,OFFSET matrixB
+    call SubtractMatrices
+    mov edx,OFFSET labelSub
+    call WriteString
+    mov esi,OFFSET subResult
+    call DisplayMatrix
+    jmp MenuLoop
+
+DoMultiplication:
+    mov esi,OFFSET matrixA
+    mov edi,OFFSET matrixB
+    call MultiplyMatrices
+    mov edx,OFFSET labelMul
+    call WriteString
+    mov esi,OFFSET mulResult
+    call DisplayMatrix
+    jmp MenuLoop
+
+DoTranspose:
+    mov edx,OFFSET labelTransA
+    call WriteString
+    mov esi,OFFSET matrixA
+    call DisplayTranspose
+    mov edx,OFFSET labelTransB
+    call WriteString
+    mov esi,OFFSET matrixB
+    call DisplayTranspose
+    jmp MenuLoop
+
+DoDeterminant:
+    mov esi,OFFSET matrixA
+    call Determinant
+    mov ebx,eax
+    mov edx,OFFSET labelDetA
+    call WriteString
+    mov eax,ebx
+    call WriteInt
+    call Crlf
+
+    mov esi,OFFSET matrixB
+    call Determinant
+    mov ebx,eax
+    mov edx,OFFSET labelDetB
+    call WriteString
+    mov eax,ebx
+    call WriteInt
+    call Crlf
+    jmp MenuLoop
+
+DoScalar:
+    call ReadScalar
+    mov scalar,eax
+
+    mov edx,OFFSET labelScalarA
+    call WriteString
+    mov esi,OFFSET matrixA
+    call ScalarMultiply
+    mov esi,OFFSET scalarResult
+    call DisplayMatrix
+
+    mov edx,OFFSET labelScalarB
+    call WriteString
+    mov esi,OFFSET matrixB
+    call ScalarMultiply
+    mov esi,OFFSET scalarResult
+    call DisplayMatrix
+    jmp MenuLoop
+
+ExitProgram:
+    mov edx,OFFSET goodbyeMsg
+    call WriteString
+    exit
+main ENDP
+
+InputMatrix PROC
+    push eax
+    push ecx
+    push edx
+    push esi
+
+    mov ecx,MATRIX_SIZE
+ReadElement:
+    mov edx,OFFSET elementInput
+    call WriteString
+    call ReadInt
+    cmp eax,-500
+    jl InvalidInput
+    cmp eax,500
+    jg InvalidInput
+    mov [esi],eax
+    add esi,4
+    loop ReadElement
+    jmp InputDone
+
+InvalidInput:
+    mov edx,OFFSET invalidMsg
+    call WriteString
+    jmp ReadElement
+
+InputDone:
+    pop esi
+    pop edx
+    pop ecx
+    pop eax
+    ret
+InputMatrix ENDP
+
+DisplayMatrix PROC
+    push eax
+    push ebx
+    push ecx
+    push edx
+    push esi
+
+    mov ebx,ROWS
+DisplayRow:
+    mov ecx,COLS
+DisplayColumn:
+    mov eax,[esi]
+    call WriteInt
+    mov edx,OFFSET spaces
+    call WriteString
+    add esi,4
+    loop DisplayColumn
+    call Crlf
+    dec ebx
+    jnz DisplayRow
+    call Crlf
+
+    pop esi
+    pop edx
+    pop ecx
+    pop ebx
+    pop eax
+    ret
+DisplayMatrix ENDP
+
+AddMatrices PROC
+    push eax
+    push ebx
+    push ecx
+    push esi
+    push edi
+
+    mov ebx,OFFSET addResult
+    mov ecx,MATRIX_SIZE
+AddLoop:
+    mov eax,[esi]
+    add eax,[edi]
+    mov [ebx],eax
+    add esi,4
+    add edi,4
+    add ebx,4
+    loop AddLoop
+
+    pop edi
+    pop esi
+    pop ecx
+    pop ebx
+    pop eax
+    ret
+AddMatrices ENDP
+
+SubtractMatrices PROC
+    push eax
+    push ebx
+    push ecx
+    push esi
+    push edi
+
+    mov ebx,OFFSET subResult
+    mov ecx,MATRIX_SIZE
+SubtractLoop:
+    mov eax,[esi]
+    sub eax,[edi]
+    mov [ebx],eax
+    add esi,4
+    add edi,4
+    add ebx,4
+    loop SubtractLoop
+
+    pop edi
+    pop esi
+    pop ecx
+    pop ebx
+    pop eax
+    ret
+SubtractMatrices ENDP
+
+MultiplyMatrices PROC
+    push eax
+    push ebx
+    push ecx
+    push edx
+    push esi
+    push edi
+
+    mov rowIndex,0
+MultiplyRow:
+    mov colIndex,0
+MultiplyColumn:
+    mov sum,0
+    mov kIndex,0
+MultiplyK:
+    mov eax,rowIndex
+    imul eax,COLS
+    add eax,kIndex
+    mov ebx,[esi+eax*4]
+
+    mov eax,kIndex
+    imul eax,COLS
+    add eax,colIndex
+    imul ebx,[edi+eax*4]
+    add sum,ebx
+
+    inc kIndex
+    cmp kIndex,COLS
+    jl MultiplyK
+
+    mov eax,rowIndex
+    imul eax,COLS
+    add eax,colIndex
+    mov ebx,sum
+    mov mulResult[eax*4],ebx
+
+    inc colIndex
+    cmp colIndex,COLS
+    jl MultiplyColumn
+
+    inc rowIndex
+    cmp rowIndex,ROWS
+    jl MultiplyRow
+
+    pop edi
+    pop esi
+    pop edx
+    pop ecx
+    pop ebx
+    pop eax
+    ret
+MultiplyMatrices ENDP
+
+DisplayTranspose PROC
+    push eax
+    push ebx
+    push ecx
+    push edx
+    push esi
+
+    mov rowIndex,0
+TransposeRow:
+    mov colIndex,0
+TransposeColumn:
+    mov eax,colIndex
+    imul eax,COLS
+    add eax,rowIndex
+    mov eax,[esi+eax*4]
+    call WriteInt
+    mov edx,OFFSET spaces
+    call WriteString
+
+    inc colIndex
+    cmp colIndex,COLS
+    jl TransposeColumn
+    call Crlf
+    inc rowIndex
+    cmp rowIndex,ROWS
+    jl TransposeRow
+    call Crlf
+
+    pop esi
+    pop edx
+    pop ecx
+    pop ebx
+    pop eax
+    ret
+DisplayTranspose ENDP
+
+Determinant PROC
+    push ebx
+    push ecx
+    push edx
+
+    mov eax,[esi+16]
+    imul eax,[esi+32]
+    mov ebx,[esi+20]
+    imul ebx,[esi+28]
+    sub eax,ebx
+    imul eax,[esi]
+    mov edx,eax
+
+    mov eax,[esi+12]
+    imul eax,[esi+32]
+    mov ebx,[esi+20]
+    imul ebx,[esi+24]
+    sub eax,ebx
+    imul eax,[esi+4]
+    mov ecx,eax
+
+    mov eax,[esi+12]
+    imul eax,[esi+28]
+    mov ebx,[esi+16]
+    imul ebx,[esi+24]
+    sub eax,ebx
+    imul eax,[esi+8]
+
+    add eax,edx
+    sub eax,ecx
+
+    pop edx
+    pop ecx
+    pop ebx
+    ret
+Determinant ENDP
+
+ReadScalar PROC
+ReadScalarInput:
+    mov edx,OFFSET scalarPrompt
+    call WriteString
+    call ReadInt
+    cmp eax,-500
+    jl InvalidScalar
+    cmp eax,500
+    jg InvalidScalar
+    ret
+
+InvalidScalar:
+    mov edx,OFFSET invalidMsg
+    call WriteString
+    jmp ReadScalarInput
+ReadScalar ENDP
+
+ScalarMultiply PROC
+    push eax
+    push ebx
+    push ecx
+    push esi
+
+    mov ebx,OFFSET scalarResult
+    mov ecx,MATRIX_SIZE
+
+ScalarLoop:
+    mov eax,[esi]
+    imul eax,scalar
+    mov [ebx],eax
+    add esi,4
+    add ebx,4
+    loop ScalarLoop
+
+    pop esi
+    pop ecx
+    pop ebx
+    pop eax
+    ret
+ScalarMultiply ENDP
+
+END main
